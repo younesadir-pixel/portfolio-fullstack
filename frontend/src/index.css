@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap');
+/* Fonts loaded via index.html <link> for non-blocking rendering */
 
 :root {
   --bg-primary: #070B12;
@@ -393,6 +393,12 @@ h1, h2, h3, h4 {
   gap: 72px;
   align-items: center;
   width: 100%;
+}
+
+.hero-grid > *,
+.about-grid > *,
+.contact-grid > * {
+  min-width: 0;
 }
 
 /* left column: reset max-width so grid column constrains it */
@@ -1032,6 +1038,7 @@ h1, h2, h3, h4 {
 
 .proj-card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -1679,4 +1686,14 @@ textarea.form-input {
   .hero-heading { font-size: 2.5rem; }
   .about-stats { grid-template-columns: 1fr; }
   .contact-form-card { padding: 24px; }
+  .featured-project-inner { padding: 22px 18px; }
+  .timeline-card { padding: 22px 18px; }
+  .hero-code-body { padding: 16px; font-size: 0.75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .fade-in-up { animation: none; opacity: 1; }
+  .availability-dot, .hero-status-dot { animation: none; }
 }

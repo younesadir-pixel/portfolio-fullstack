@@ -1,30 +1,99 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { getApiUrl } from '../api';
 
-export default function Contact() {
-  const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '' });
-  const [status, setStatus] = useState({ loading: false, success: false, error: null });
+function extractErrorMessage(data, statusCode) {
+  if (!data || typeof data !== 'object') {
+    return `Request failed (Error ${statusCode}). Please try again.`;
+  }
+  if (typeof data.error === 'string' && data.error) return data.error;
+  if (typeof data.detail === 'string' && data.detail) return data.detail;
+  if (typeof data.message === 'string' && data.message) return data.message;
 
-  const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
+  for (const key of ['name', 'email', 'subject', 'message', 'body', 'non_field_errors']) {
+    const val = data[key];
+    if (Array.isArray(val) && val.length > 0) return String(val[0]);
+    if (typeof val === 'string' && val) return val;
+  }
+  return `Unable to send message (Error ${statusCode}). Please check your inputs.`;
+}
+
+export default function Contact() {
+  const [formData, setFormData] = useState({ name: '', email: '', subject: '', message: '', website: '' });
+  const [status, setStatus] = useState({ loading: false, success: false, error: null });
+  const submittingRef = useRef(false);
+
+  const handleChange = (e) => setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || status.loading) return;
+
+    const trimmed = {
+      name: formData.name.trim(),
+      email: formData.email.trim(),
+      subject: formData.subject.trim(),
+      message: formData.message.trim(),
+      website: formData.website,
+    };
+
+    if (trimmed.name.length < 2) {
+      setStatus({ loading: false, success: false, error: 'Please enter your name (at least 2 characters).' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed.email)) {
+      setStatus({ loading: false, success: false, error: 'Please enter a valid email address.' });
+      return;
+    }
+    if (trimmed.subject.length < 2) {
+      setStatus({ loading: false, success: false, error: 'Please enter a subject (at least 2 characters).' });
+      return;
+    }
+    if (trimmed.message.length < 5) {
+      setStatus({ loading: false, success: false, error: 'Please enter a message (at least 5 characters).' });
+      return;
+    }
+
+    submittingRef.current = true;
     setStatus({ loading: true, success: false, error: null });
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
+
     try {
       const res = await fetch(getApiUrl('/api/contact/'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(trimmed),
+        signal: controller.signal,
       });
-      if (res.ok || res.status === 201) {
+      const data = await res.json().catch(() => ({}));
+
+      if ((res.ok || res.status === 201) && data.success !== false) {
         setStatus({ loading: false, success: true, error: null });
-        setFormData({ name: '', email: '', subject: '', message: '' });
+        setFormData({ name: '', email: '', subject: '', message: '', website: '' });
       } else {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.detail || data.message || `Error ${res.status}`);
+        throw new Error(extractErrorMessage(data, res.status));
       }
     } catch (err) {
-      setStatus({ loading: false, success: false, error: err.message || 'Something went wrong. Please try again.' });
+      let friendlyError = 'Unable to send your message right now. Please try again or email me directly at younesadir@gmail.com.';
+      if (err?.name === 'AbortError') {
+        friendlyError = 'The server took too long to respond. Please try again in a few seconds or email me directly at younesadir@gmail.com.';
+      } else if (
+        err instanceof TypeError ||
+        /load failed|failed to fetch|networkerror|network request failed/i.test(err?.message || '')
+      ) {
+        friendlyError = 'Unable to reach the contact server right now. Please try again shortly or email me directly at younesadir@gmail.com.';
+      } else if (err?.message) {
+        friendlyError = err.message;
+      }
+      setStatus({
+        loading: false,
+        success: false,
+        error: friendlyError,
+      });
+    } finally {
+      clearTimeout(timeoutId);
+      submittingRef.current = false;
     }
   };
 
@@ -77,38 +146,44 @@ export default function Contact() {
           {/* Right form */}
           <div className="contact-form-card reveal">
             {status.success && (
-              <div className="form-success">
+              <div className="form-success" role="status" aria-live="polite">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
                 Message sent successfully! I'll get back to you soon.
               </div>
             )}
             {status.error && (
-              <div className="form-error">
+              <div className="form-error" role="alert" aria-live="assertive">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                 {status.error}
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
+              {/* Honeypot field for spam bots */}
+              <div style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none' }} aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input id="contact-website" type="text" name="website" tabIndex={-1} autoComplete="off" value={formData.website} onChange={handleChange} />
+              </div>
+
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Name</label>
-                  <input type="text" name="name" required placeholder="Younes Sadir" value={formData.name} onChange={handleChange} className="form-input" />
+                  <label className="form-label" htmlFor="contact-name">Name</label>
+                  <input id="contact-name" type="text" name="name" required minLength={2} maxLength={100} placeholder="Younes Sadir" value={formData.name} onChange={handleChange} className="form-input" />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Email</label>
-                  <input type="email" name="email" required placeholder="hello@example.com" value={formData.email} onChange={handleChange} className="form-input" />
+                  <label className="form-label" htmlFor="contact-email">Email</label>
+                  <input id="contact-email" type="email" name="email" required placeholder="hello@example.com" value={formData.email} onChange={handleChange} className="form-input" />
                 </div>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Subject</label>
-                <input type="text" name="subject" required placeholder="Job Opportunity / Collaboration" value={formData.subject} onChange={handleChange} className="form-input" />
+                <label className="form-label" htmlFor="contact-subject">Subject</label>
+                <input id="contact-subject" type="text" name="subject" required minLength={2} maxLength={150} placeholder="Job Opportunity / Collaboration" value={formData.subject} onChange={handleChange} className="form-input" />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Message</label>
-                <textarea name="message" required rows={5} placeholder="Hi Younes, I'd like to discuss..." value={formData.message} onChange={handleChange} className="form-input" />
+                <label className="form-label" htmlFor="contact-message">Message</label>
+                <textarea id="contact-message" name="message" required minLength={5} maxLength={5000} rows={5} placeholder="Hi Younes, I'd like to discuss..." value={formData.message} onChange={handleChange} className="form-input" />
               </div>
 
               <button type="submit" className="btn-submit" disabled={status.loading}>

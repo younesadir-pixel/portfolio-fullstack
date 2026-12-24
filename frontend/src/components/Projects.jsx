@@ -64,7 +64,7 @@ const projects = [
       'Cross-origin REST API with CORS headers & dotenv config',
     ],
     github: 'https://github.com/younesadir-pixel',
-    live: 'http://localhost:5173',
+    live: typeof window !== 'undefined' ? window.location.origin : 'https://frontend-six-beryl-25.vercel.app',
   },
   {
     id: 'temperature',
@@ -110,7 +110,7 @@ export default function Projects() {
               {/* Header info */}
               <div className="featured-header">
                 <div>
-                  <div className="project-number">{proj.number} / 0{projects.length}</div>
+                  <div className="project-number">{proj.number} / {String(projects.length).padStart(2, '0')}</div>
                   <div className="project-cat">{proj.category}</div>
                   <h3 className="project-title">{proj.title}</h3>
                 </div>
