@@ -1,10 +1,9 @@
 /**
  * Utility for resolving backend API endpoints dynamically.
- * In development, returns relative paths so Vite dev server proxies /api/ requests.
- * In production, prepends VITE_API_URL or defaults to live Render backend.
+ * In development, relative /api/* paths proxy to the local Django backend via Vite.
+ * In production, uses VITE_API_URL if configured, or same-origin Vercel Serverless /api/* routes.
  */
-const DEFAULT_PROD_API = 'https://younes-portfolio-api.onrender.com';
-const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : DEFAULT_PROD_API);
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').trim();
 
 export const getApiUrl = (endpoint) => {
   if (!API_BASE_URL) return endpoint;
