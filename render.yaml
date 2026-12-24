@@ -21,7 +21,7 @@ services:
       - key: GMAIL_USER
         value: "younesadir@gmail.com"
       - key: GMAIL_PASSWORD
-        value: "txjklivxzezcbunu"
+        value: "oxkbljsrfjscblka"
       - key: NOTIFICATION_EMAIL
         value: "younesadir@gmail.com"
       - key: DATABASE_URL
